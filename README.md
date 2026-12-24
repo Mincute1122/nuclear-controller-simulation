@@ -27,10 +27,12 @@ Bước 3: Chạy Tuabin & Hòa lưới điện (Checklist #5)
 
 Bước 4: Xử lý sự cố đặc thù
 
-• Hố Xenon (Xe sâu / 26/04 FULL): Khi Xenon ở mức 88–95%, lò bị "ngộ độc" phản ứng âm nặng. Chỉ rút thanh từ từ hoặc bơm giảm Boron (-60ppm B), không rút ồ ạt vì khi Xenon cháy hết, độ phản ứng dương sẽ bùng phát mất kiểm soát.
-• Hiệu ứng đầu thanh than chì (AZ-5 SCRAM / phím F5): Trong v9.0, bấm AZ-5 sẽ gây ra một xung độ phản ứng dương (+1100 pcm) trong 1.7 giây đầu tiên. Nếu lò đang có hệ số rỗng hơi (Void) cao mà bấm AZ-5, xung này sẽ kích nổ lò ngay lập tức.
-• Mất điện toàn trạm (SBO) & Mất nước làm mát (LOCA-3): Lập tức khởi động EDG-1 / EDG-2 (mất ~7–9 giây để sẵn sàng), giữ Nạp DC để không tụt áp dưới 175V (mất điều khiển), kích hoạt ECCS bơm nước khẩn cấp và bật H₂ Recombiner nếu khí Hydro vượt 50%.
+ Hố Xenon (Xe sâu / 26/04 FULL): Khi Xenon ở mức 88–95%, lò bị "ngộ độc" phản ứng âm nặng. Chỉ rút thanh từ từ hoặc bơm giảm Boron (-60ppm B), không rút ồ ạt vì khi Xenon cháy hết, độ phản ứng dương sẽ bùng phát mất kiểm soát.
+ Hiệu ứng đầu thanh than chì (AZ-5 SCRAM / phím F5): Trong v9.0, bấm AZ-5 sẽ gây ra một xung độ phản ứng dương (+1100 pcm) trong 1.7 giây đầu tiên. Nếu lò đang có hệ số rỗng hơi (Void) cao mà bấm AZ-5, xung này sẽ kích nổ lò ngay lập tức.
+ Mất điện toàn trạm (SBO) & Mất nước làm mát (LOCA-3): Lập tức khởi động EDG-1 / EDG-2 (mất ~7–9 giây để sẵn sàng), giữ Nạp DC để không tụt áp dưới 175V (mất điều khiển), kích hoạt ECCS bơm nước khẩn cấp và bật H₂ Recombiner nếu khí Hydro vượt 50%.
+
 -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
 Để mở và chạy các file mã nguồn Python (.py), HTML (.html), C++ (.cpp) và Java (.java) trên máy tính, bạn có thể làm theo hướng dẫn từng bước dưới đây:
 
 1. Mở file HTML (.html)
