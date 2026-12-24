@@ -1,4 +1,4 @@
-#mô phỏng lò phản ứng hạt nhân
+mô phỏng lò phản ứng hạt nhân
 Xin chào, đây là dự án đầu tiên của tôi
 
 1. Hướng dẫn cách chơi & Quy trình vận hành chuẩn (600 MW)
