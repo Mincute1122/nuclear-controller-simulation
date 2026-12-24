@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trung Tâm Điều Khiển Lò Phản Ứng Hạt Nhân - Bản Mở Rộng</title>
+<style>
+  :root {
+    --panel-bg: #24292e;
+    --panel-border: #121518;
+    --text-color: #e0e6ed;
+    --led-green: #2ecc71;
+    --led-red: #e74c3c;
+    --led-yellow: #f1c40f;
+    --led-blue: #3498db;
+  }
+  * { box-sizing: border-box; font-family: 'Courier New', monospace; user-select: none; }
+  body {
+    background-color: #0b0d10; color: var(--text-color);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; margin: 0; padding: 12px; transition: background-color 0.4s;
+  }
+  .control-board {
+    background: linear-gradient(145deg, #2d333b, #1d2126);
+    border: 8px solid #101215; border-radius: 14px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.95);
+    width: 100%; max-width: 1340px; padding: 16px;
+  }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #14171b; padding: 10px 16px; border-radius: 8px;
+    border: 2px solid #383e45; margin-bottom: 14px; flex-wrap: wrap; gap: 10px;
+  }
+  .header-title { font-weight: bold; font-size: 1.05rem; color: #f39c12; letter-spacing: 1px; }
+  .header-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .alarm-box {
+    padding: 6px 14px; background: #2b1111; color: #883333;
+    border: 1px solid #551111; border-radius: 4px; font-size: 0.85rem;
+    font-weight: bold; min-width: 260px; text-align: center;
+  }
+  .alarm-box.active {
+    background: #e74c3c; color: #fff; animation: blink 0.35s infinite;
+    box-shadow: 0 0 15px #e74c3c;
+  }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .btn-util {
+    background: #343a40; color: #fff; border: 1px solid #555;
+    padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 0.78rem; font-weight: bold;
+  }
+  .btn-util:hover { background: #495057; }
+  .btn-scenario { background: #5c2b29; border-color: #a93226; color: #fadbd8; }
+  .btn-scenario:hover { background: #78281f; }
+
+  .grid-main { display: grid; grid-template-columns: 1fr 1.6fr 1.15fr 1.15fr; gap: 12px; margin-bottom: 12px; }
+  .section {
+    background: var(--panel-bg); border: 3px solid var(--panel-border);
+    border-radius: 8px; padding: 12px; box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .section-title {
+    text-align: center; background: #16191e; padding: 5px;
+    margin: -12px -12px 12px -12px; border-bottom: 2px solid #111;
+    font-size: 0.8rem; font-weight: bold; color: #95a5a6; letter-spacing: 0.5px;
+  }
+  .led {
+    width: 11px; height: 11px; border-radius: 50%; background: #2c3e50;
+    border: 2px solid #111; display: inline-block; vertical-align: middle;
+  }
+  .led.green { background: var(--led-green); box-shadow: 0 0 8px var(--led-green); }
+  .led.red { background: var(--led-red); box-shadow: 0 0 8px var(--led-red); }
+  .led.yellow { background: var(--led-yellow); box-shadow: 0 0 8px var(--led-yellow); }
+  .led.blue { background: var(--led-blue); box-shadow: 0 0 8px var(--led-blue); }
+
+  .knob-group { display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; }
+  .knob-label { font-size: 0.75rem; margin-bottom: 4px; font-weight: bold; text-align: center; }
+  .knob-labels-row { display: flex; justify-content: space-between; width: 90px; font-size: 0.65rem; color: #aaa; margin-bottom: 3px; }
+  .knob {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #666, #1f1f1f 75%);
+    border: 3px solid #0d0d0d; box-shadow: 0 5px 10px rgba(0,0,0,0.8);
+    position: relative; cursor: pointer; transition: transform 0.18s ease-out;
+  }
+  .knob::after {
+    content: ''; position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+    width: 4px; height: 17px; background: #f1c40f; border-radius: 2px;
+  }
+
+  .gauges-row { display: flex; justify-content: space-around; margin-bottom: 10px; gap: 6px; }
+  .gauge-container { text-align: center; }
+  .gauge {
+    width: 98px; height: 98px; border-radius: 50%; background: #f4f1ea;
+    border: 5px solid #15181c; box-shadow: inset 0 0 10px rgba(0,0,0,0.7);
+    position: relative; margin: 0 auto 5px; overflow: hidden;
+  }
+  .gauge::before {
+    content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0.4;
+    background: conic-gradient(from 225deg, #2ecc71 0deg 160deg, #f1c40f 160deg 220deg, #e74c3c 220deg 270deg, transparent 270deg);
+  }
+  .gauge.flow-gauge::before {
+    background: conic-gradient(from 225deg, #e74c3c 0deg 50deg, #f1c40f 50deg 110deg, #2ecc71 110deg 270deg, transparent 270deg);
+  }
+  .gauge-inner { position: absolute; inset: 12px; background: #f4f1ea; border-radius: 50%; }
+  .gauge-unit { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 0.6rem; color: #333; font-weight: bold; z-index: 1; }
+  .needle {
+    position: absolute; bottom: 50%; left: 50%; width: 3px; height: 36px; background: #c0392b;
+    transform-origin: bottom center; transform: translateX(-50%) rotate(-135deg); transition: transform 0.2s ease-out; z-index: 2;
+  }
+  .needle-cap { position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; background: #1a1a1a; border-radius: 50%; transform: translate(-50%, -50%); z-index: 3; }
+  .digital-readout {
+    background: #0d1013; color: #2ecc71; padding: 2px 6px; border-radius: 4px;
+    font-size: 0.8rem; font-weight: bold; display: inline-block; border: 1px solid #3c424a; min-width: 78px;
+  }
+
+  .core-grid {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+    background: #0f1215; padding: 8px; border-radius: 6px; border: 2px solid #3c424a; margin-top: 6px;
+  }
+  .fuel-rod {
+    height: 24px; border-radius: 3px; background: #1e8449;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.68rem; font-weight: bold; color: #fff; transition: background 0.3s;
+  }
+
+  .bar-box { margin-top: 8px; }
+  .bar-bg { width: 100%; height: 14px; background: #0f1215; border: 1px solid #444; border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #2980b9, #3498db); transition: width 0.15s; }
+  .bar-fill.xenon { background: linear-gradient(90deg, #8e44ad, #9b59b6); }
+
+  .aux-pumps { display: flex; justify-content: space-around; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #444; }
+  .info-card { background: #181b20; padding: 8px; border-radius: 6px; border: 1px solid #333; text-align: center; font-size: 0.75rem; margin-bottom: 8px; }
+
+  .btn-eccs {
+    width: 100%; padding: 8px; background: #1f618d; color: #fff; border: 2px solid #154360;
+    border-radius: 6px; font-weight: bold; font-size: 0.78rem; cursor: pointer;
+  }
+  .btn-eccs:hover { background: #2980b9; }
+  .btn-eccs.active { background: #3498db; box-shadow: 0 0 12px #3498db; }
+
+  .bottom-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+  .bottom-controls {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1c2024; border: 3px solid #111316; border-radius: 8px; padding: 12px 18px; gap: 12px;
+  }
+  .rod-rotary-box { display: flex; align-items: center; gap: 12px; background: #252a30; padding: 8px 14px; border-radius: 8px; border: 1px solid #3c424a; }
+  .btn-hold {
+    background: #343b42; color: #fff; border: 2px solid #111; padding: 9px 12px;
+    font-size: 0.8rem; font-weight: bold; border-radius: 6px; cursor: pointer; box-shadow: 0 3px 0 #111;
+  }
+  .btn-hold:active { transform: translateY(2px); box-shadow: 0 1px 0 #111; background: #49525c; }
+  .az5-wrapper { background: repeating-linear-gradient(45deg, #f1c40f, #f1c40f 10px, #111 10px, #111 20px); padding: 7px; border-radius: 10px; border: 2px solid #000; }
+  .btn-az5 {
+    background: radial-gradient(circle at 35% 35%, #ff5e5e, #a80000); color: white;
+    border: 4px solid #4d0000; border-radius: 50%; width: 70px; height: 70px;
+    font-weight: bold; font-size: 1.05rem; cursor: pointer; box-shadow: 0 5px 10px rgba(0,0,0,0.85);
+  }
+  .btn-az5:active { transform: scale(0.94); }
+
+  /* Nhật ký sự kiện */
+  .log-panel {
+    background: #111417; border: 3px solid #181b20; border-radius: 8px; padding: 10px;
+    display: flex; flex-direction: column; height: 115px;
+  }
+  .log-title { font-size: 0.75rem; color: #f39c12; font-weight: bold; border-bottom: 1px solid #333; padding-bottom: 4px; margin-bottom: 4px; }
+  .log-content { flex: 1; overflow-y: auto; font-size: 0.72rem; line-height: 1.4; color: #bdc3c7; }
+  .log-entry.warn { color: #f1c40f; }
+  .log-entry.danger { color: #e74c3c; font-weight: bold; }
+  .log-entry.ok { color: #2ecc71; }
+
+  @keyframes shake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-8px, 6px); }
+    50% { transform: translate(8px, -6px); }
+    75% { transform: translate(-6px, -4px); }
+  }
+  .exploded-shake { animation: shake 0.4s ease-in-out 4; }
+  @media (max-width: 1100px) {
+    .grid-main { grid-template-columns: 1fr 1fr; }
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 650px) {
+    .grid-main { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="board" class="control-board">
+  <div class="header">
+    <div class="header-title">TRUNG TÂM ĐIỀU KHIỂN LÒ PHẢN ỨNG RBMK / PWR (MỞ RỘNG)</div>
+    <div class="header-controls">
+      <div id="alarmBox" class="alarm-box">TRẠNG THÁI: AN TOÀN</div>
+      <button class="btn-util btn-scenario" onclick="triggerBlackoutScenario()">⚡ THỬ NGHIỆM MẤT ĐIỆN</button>
+      <button id="btnSound" class="btn-util" onclick="toggleSound()">🔊 ÂM THANH: BẬT</button>
+      <button class="btn-util" onclick="resetReactor()">↻ KHỞI ĐỘNG LẠI</button>
+    </div>
+  </div>
+
+  <div class="grid-main">
+    <!-- CỘT 1: NGUỒN ĐIỆN -->
+    <div class="section">
+      <div class="section-title">1. HỆ THỐNG NGUỒN ĐIỆN</div>
+      <div class="knob-group">
+        <div class="knob-label">MAIN POWER (Hòa lưới) <span id="ledMain" class="led"></span></div>
+        <div class="knob-labels-row"><span>OFF</span><span>ON</span></div>
+        <div id="knobMain" class="knob" style="transform: rotate(-45deg);" onclick="toggleMainPower()"></div>
+      </div>
+      <div class="knob-group">
+        <div class="knob-label">SUPPLY POWER (Tự dùng) <span id="ledSupply" class="led green"></span></div>
+        <div class="knob-labels-row"><span>OFF</span><span>ON</span></div>
+        <div id="knobSupply" class="knob" style="transform: rotate(45deg);" onclick="toggleSupplyPower()"></div>
+      </div>
+      <div class="info-card">
+        MÁY PHÁT DIESEL DỰ PHÒNG<br>
+        <div style="margin-top:4px;"><span id="ledDiesel" class="led yellow"></span> <span id="dieselText">CHẾ ĐỘ CHỜ</span></div>
+      </div>
+      <div class="info-card" style="margin-bottom:0;">
+        MỨC BỨC XẠ PHÒNG LÒ<br>
+        <div id="valRad" class="digital-readout" style="color: #2ecc71; margin-top:4px;">0.12 µSv/h</div>
+      </div>
+    </div>
+
+    <!-- CỘT 2: LÕI LÒ -->
+    <div class="section">
+      <div class="section-title">2. GIÁM SÁT VÙNG HOẠT (CORE)</div>
+      <div class="gauges-row">
+        <div class="gauge-container">
+          <div class="gauge">
+            <div class="gauge-inner"></div>
+            <div class="gauge-unit">°C</div>
+            <div id="needleTemp" class="needle"></div>
+            <div class="needle-cap"></div>
+          </div>
+          <div style="font-size: 0.74rem; margin-bottom: 3px;">NHIỆT ĐỘ LÒ</div>
+          <div id="valTemp" class="digital-readout">50 °C</div>
+        </div>
+        <div class="gauge-container">
+          <div class="gauge">
+            <div class="gauge-inner"></div>
+            <div class="gauge-unit">MPa</div>
+            <div id="needlePress" class="needle"></div>
+            <div class="needle-cap"></div>
+          </div>
+          <div style="font-size: 0.74rem; margin-bottom: 3px;">ÁP SUẤT LÒ</div>
+          <div id="valPress" class="digital-readout">0.1 Pas</div>
+        </div>
+      </div>
+
+      <div class="bar-box">
+        <div style="display: flex; justify-content: space-between; font-size: 0.74rem;">
+          <span>ĐỘ CAO THANH ĐIỀU KHIỂN:</span>
+          <span id="valRodHeight" style="font-weight: bold; color: #3498db;">0 / 350 cm</span>
+        </div>
+        <div class="bar-bg"><div id="barRodHeight" class="bar-fill"></div></div>
+      </div>
+
+      <div class="bar-box">
+        <div style="display: flex; justify-content: space-between; font-size: 0.74rem;">
+          <span>NHIỄM ĐỘC XENON-135 (HỐ I-ỐT):</span>
+          <span id="valXenon" style="font-weight: bold; color: #9b59b6;">0 %</span>
+        </div>
+        <div class="bar-bg"><div id="barXenon" class="bar-fill xenon"></div></div>
+      </div>
+
+      <div style="font-size: 0.74rem; margin-top: 8px; text-align: center; color: #bdc3c7;">MÀN HÌNH 18 BÓ NHIÊN LIỆU</div>
+      <div id="coreGrid" class="core-grid"></div>
+    </div>
+
+    <!-- CỘT 3: LÀM MÁT & TUẦN HOÀN -->
+    <div class="section">
+      <div class="section-title">3. LÀM MÁT & TUẦN HOÀN</div>
+      <div class="gauge-container" style="margin-bottom: 8px;">
+        <div class="gauge flow-gauge">
+          <div class="gauge-inner"></div>
+          <div class="gauge-unit">FLOW %</div>
+          <div id="needleFlow" class="needle"></div>
+          <div class="needle-cap"></div>
+        </div>
+        <div style="font-size: 0.74rem; margin-bottom: 3px;">LƯU LƯỢNG TUẦN HOÀN</div>
+        <div id="valFlow" class="digital-readout">0 %</div>
+      </div>
+
+      <div class="knob-group" style="margin-bottom: 4px;">
+        <div class="knob-label">BƠM CHÍNH (MAIN) <span id="ledMainPump" class="led"></span></div>
+        <div class="knob-labels-row" style="width: 115px;"><span>STOP</span><span>AUTO</span><span>RUN</span></div>
+        <div id="knobMainPump" class="knob" style="transform: rotate(-45deg);" onclick="cycleMainPump()"></div>
+      </div>
+
+      <div class="aux-pumps">
+        <div class="knob-group" style="margin: 0;">
+          <div class="knob-label" style="font-size: 0.7rem;">BƠM 1 <span id="ledPump1" class="led"></span></div>
+          <div id="knobPump1" class="knob" style="width: 38px; height: 38px; transform: rotate(-45deg);" onclick="toggleAuxPump(1)"></div>
+        </div>
+        <div class="knob-group" style="margin: 0;">
+          <div class="knob-label" style="font-size: 0.7rem;">BƠM 2 <span id="ledPump2" class="led"></span></div>
+          <div id="knobPump2" class="knob" style="width: 38px; height: 38px; transform: rotate(-45deg);" onclick="toggleAuxPump(2)"></div>
+        </div>
+        <div class="knob-group" style="margin: 0;">
+          <div class="knob-label" style="font-size: 0.7rem;">BƠM 3 <span id="ledPump3" class="led"></span></div>
+          <div id="knobPump3" class="knob" style="width: 38px; height: 38px; transform: rotate(-45deg);" onclick="toggleAuxPump(3)"></div>
+        </div>
+      </div>
+
+      <div style="margin-top: 10px;">
+        <button id="btnEccs" class="btn-eccs" onclick="toggleECCS()">❄️ BƠM KHẨN CẤP ECCS: TẮT</button>
+      </div>
+    </div>
+
+    <!-- CỘT 4: TUABIN & PHÁT ĐIỆN -->
+    <div class="section">
+      <div class="section-title">4. TUABIN & PHÁT ĐIỆN</div>
+      <div class="gauge-container" style="margin-bottom: 8px;">
+        <div class="gauge">
+          <div class="gauge-inner"></div>
+          <div class="gauge-unit">RPM</div>
+          <div id="needleRpm" class="needle"></div>
+          <div class="needle-cap"></div>
+        </div>
+        <div style="font-size: 0.74rem; margin-bottom: 3px;">TỐC ĐỘ TUABIN HƠI</div>
+        <div id="valRpm" class="digital-readout">0 RPM</div>
+      </div>
+
+      <div class="knob-group" style="margin-bottom: 6px;">
+        <div class="knob-label">VAN HƠI TUABIN <span id="ledSteamValve" class="led"></span></div>
+        <div class="knob-labels-row"><span>ĐÓNG</span><span>MỞ</span></div>
+        <div id="knobSteamValve" class="knob" style="transform: rotate(-45deg);" onclick="toggleSteamValve()"></div>
+      </div>
+
+      <div class="info-card">
+        VAN XẢ ÁP AN TOÀN<br>
+        <button id="btnRelief" class="btn-util" style="margin-top:5px; width:100%;" onclick="toggleReliefValve()">💨 XẢ ÁP SUẤT: ĐÓNG</button>
+      </div>
+
+      <div class="info-card" style="margin-bottom:0;">
+        ĐIỆN NĂNG HÒA LƯỚI<br>
+        <div id="valPowerMW" class="digital-readout" style="color: #f1c40f; font-size: 0.95rem; margin-top:4px;">0 MW</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="bottom-controls">
+      <div class="rod-rotary-box">
+        <button class="btn-hold" onmousedown="startRodMove(-1)" onmouseup="stopRodMove()" onmouseleave="stopRodMove()" ontouchstart="startRodMove(-1)" ontouchend="stopRodMove()">◀ HẠ THANH</button>
+        <div style="text-align: center;">
+          <div style="font-size: 0.68rem; color: #aaa; margin-bottom: 3px;">NÚM HỒI VỊ</div>
+          <div id="knobRodControl" class="knob" style="width: 44px; height: 44px; margin: 0 auto;"></div>
+        </div>
+        <button class="btn-hold" onmousedown="startRodMove(1)" onmouseup="stopRodMove()" onmouseleave="stopRodMove()" ontouchstart="startRodMove(1)" ontouchend="stopRodMove()">NÂNG THANH ▶</button>
+      </div>
+
+      <div style="font-size: 0.72rem; color: #95a5a6; line-height: 1.4;">
+        <strong style="color:#fff;">VẬN HÀNH:</strong> Bật Bơm làm mát -> Nâng thanh điều khiển (>250°C) -> Mở <span style="color:#3498db;">Van Hơi</span> (đạt ~3000 RPM) -> Bật <span style="color:#f1c40f;">Main Power</span> để phát điện!
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="text-align: right; font-size: 0.8rem; font-weight: bold; color: #e74c3c;">DỪNG<br>KHẨN</div>
+        <div class="az5-wrapper">
+          <button class="btn-az5" onclick="triggerAZ5()">AZ-5</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="log-panel">
+      <div class="log-title">NHẬT KÝ VẬN HÀNH & CẢNH BÁO HỆ THỐNG (EVENT LOG)</div>
+      <div id="logContent" class="log-content"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let audioCtx = null;
+  let soundEnabled = true;
+
+  function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  function playClickSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.05);
+    gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+  }
+
+  function playAlarmBeep() {
+    if (!soundEnabled) return;
+    initAudio();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(780, audioCtx.currentTime);
+    osc.frequency.linearRampToValueAtTime(560, audioCtx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.14);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.14);
+  }
+
+  function playExplosionSound() {
+    if (!soundEnabled) return;
+    initAudio();
+    const bufferSize = audioCtx.sampleRate * 1.6;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, audioCtx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(25, audioCtx.currentTime + 1.5);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.85, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.5);
+    noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+    noise.start();
+  }
+
+  function toggleSound() {
+    soundEnabled = !soundEnabled;
+    document.getElementById('btnSound').innerText = soundEnabled ? '🔊 ÂM THANH: BẬT' : '🔇 ÂM THANH: TẮT';
+    if (soundEnabled) playClickSound();
+  }
+
+  function addLog(msg, type = '') {
+    const logBox = document.getElementById('logContent');
+    const now = new Date();
+    const timeStr = now.toTimeString().split(' ')[0];
+    const div = document.createElement('div');
+    div.className = 'log-entry ' + type;
+    div.innerText = `[${timeStr}] ${msg}`;
+    logBox.prepend(div);
+    if (logBox.children.length > 40) logBox.removeChild(logBox.lastChild);
+  }
+
+  let state = {
+    mainPower: false,
+    supplyPower: true,
+    mainPumpMode: 0,
+    auxPumps: [false, false, false],
+    eccsActive: false,
+    steamValve: false,
+    reliefValve: false,
+    rodHeight: 0,
+    rodDir: 0,
+    temp: 50,
+    pressure: 0.1,
+    flow: 0,
+    rpm: 0,
+    xenon: 0,
+    radiation: 0.12,
+    exploded: false
+  };
+
+  const coreGrid = document.getElementById('coreGrid');
+  for (let i = 1; i <= 18; i++) {
+    const rod = document.createElement('div');
+    rod.className = 'fuel-rod';
+    rod.id = 'rod-' + i;
+    rod.innerText = 'F' + (i < 10 ? '0' + i : i);
+    coreGrid.appendChild(rod);
+  }
+
+  function toggleMainPower() {
+    if (state.exploded) return;
+    playClickSound();
+    state.mainPower = !state.mainPower;
+    document.getElementById('knobMain').style.transform = state.mainPower ? 'rotate(45deg)' : 'rotate(-45deg)';
+    document.getElementById('ledMain').className = state.mainPower ? 'led green' : 'led';
+    addLog(state.mainPower ? 'Đã đóng cầu dao MAIN POWER (Hòa lưới).' : 'Đã ngắt MAIN POWER.', state.mainPower ? 'ok' : 'warn');
+  }
+
+  function toggleSupplyPower() {
+    if (state.exploded) return;
+    playClickSound();
+    state.supplyPower = !state.supplyPower;
+    document.getElementById('knobSupply').style.transform = state.supplyPower ? 'rotate(45deg)' : 'rotate(-45deg)';
+    document.getElementById('ledSupply').className = state.supplyPower ? 'led green' : 'led red';
+    addLog(state.supplyPower ? 'Nguồn điện tự dùng SUPPLY POWER: BẬT.' : 'CẢNH BÁO: Đã tắt SUPPLY POWER!', state.supplyPower ? 'ok' : 'danger');
+  }
+
+  function cycleMainPump() {
+    if (state.exploded) return;
+    playClickSound();
+    state.mainPumpMode = (state.mainPumpMode + 1) % 3;
+    const angles = [-45, 0, 45];
+    const names = ['STOP', 'AUTO', 'RUN'];
+    document.getElementById('knobMainPump').style.transform = `rotate(${angles[state.mainPumpMode]}deg)`;
+    addLog(`Bơm tuần hoàn chính chuyển sang chế độ: ${names[state.mainPumpMode]}.`);
+  }
+
+  function toggleAuxPump(num) {
+    if (state.exploded) return;
+    playClickSound();
+    const idx = num - 1;
+    state.auxPumps[idx] = !state.auxPumps[idx];
+    document.getElementById(`knobPump${num}`).style.transform = state.auxPumps[idx] ? 'rotate(45deg)' : 'rotate(-45deg)';
+    addLog(`Bơm làm mát phụ số ${num}: ${state.auxPumps[idx] ? 'BẬT' : 'TẮT'}.`);
+  }
+
+  function toggleECCS() {
+    if (state.exploded) return;
+    playClickSound();
+    state.eccsActive = !state.eccsActive;
+    const btn = document.getElementById('btnEccs');
+    btn.innerText = state.eccsActive ? '❄️ BƠM KHẨN CẤP ECCS: ĐANG BƠM!' : '❄️ BƠM KHẨN CẤP ECCS: TẮT';
+    btn.classList.toggle('active', state.eccsActive);
+    addLog(state.eccsActive ? 'KÍCH HOẠT HỆ THỐNG LÀM MÁT KHẨN CẤP LÕI LÒ (ECCS)!' : 'Đã tắt hệ thống làm mát khẩn cấp ECCS.', state.eccsActive ? 'warn' : '');
+  }
+
+  function toggleSteamValve() {
+    if (state.exploded) return;
+    playClickSound();
+    state.steamValve = !state.steamValve;
+    document.getElementById('knobSteamValve').style.transform = state.steamValve ? 'rotate(45deg)' : 'rotate(-45deg)';
+    document.getElementById('ledSteamValve').className = state.steamValve ? 'led blue' : 'led';
+    addLog(state.steamValve ? 'Đã MỞ van dẫn hơi sang tuabin.' : 'Đã ĐÓNG van dẫn hơi tuabin.');
+  }
+
+  function toggleReliefValve() {
+    if (state.exploded) return;
+    playClickSound();
+    state.reliefValve = !state.reliefValve;
+    const btn = document.getElementById('btnRelief');
+    btn.innerText = state.reliefValve ? '💨 XẢ ÁP SUẤT: ĐANG XẢ!' : '💨 XẢ ÁP SUẤT: ĐÓNG';
+    btn.style.background = state.reliefValve ? '#d35400' : '#343a40';
+    addLog(state.reliefValve ? 'Mở van xả áp an toàn (Giảm áp suất, tăng nhẹ phóng xạ).' : 'Đóng van xả áp an toàn.', 'warn');
+  }
+
+  function startRodMove(dir) {
+    if (state.exploded) return;
+    playClickSound();
+    state.rodDir = dir;
+    document.getElementById('knobRodControl').style.transform = `rotate(${dir * 45}deg)`;
+  }
+
+  function stopRodMove() {
+    state.rodDir = 0;
+    document.getElementById('knobRodControl').style.transform = 'rotate(0deg)';
+  }
+
+  function triggerAZ5() {
+    if (state.exploded) return;
+    playClickSound();
+    addLog('ĐÃ BẤM NÚT DỪNG KHẨN CẤP AZ-5! Đang thả toàn bộ thanh hấp thụ...', 'danger');
+    // Hiệu ứng đỉnh công suất nhẹ nếu nhiễm độc Xenon cao (giống RBMK)
+    if (state.xenon > 60 && state.rodHeight > 200) {
+      state.temp += 120;
+      addLog('CẢNH BÁO VẬT LÝ: Hiệu ứng đầu thanh than chì gây tăng nhiệt đột ngột khi bấm AZ-5!', 'danger');
+    }
+    state.rodHeight = 0;
+    state.rodDir = 0;
+    const alarm = document.getElementById('alarmBox');
+    alarm.innerText = "ĐÃ KÍCH HOẠT SCRAM / AZ-5!";
+    alarm.classList.add('active');
+    setTimeout(() => { if (!state.exploded) alarm.classList.remove('active'); }, 2000);
+  }
+
+  function triggerBlackoutScenario() {
+    if (state.exploded) return;
+    playAlarmBeep();
+    state.mainPower = false;
+    state.supplyPower = false;
+    document.getElementById('knobMain').style.transform = 'rotate(-45deg)';
+    document.getElementById('ledMain').className = 'led';
+    document.getElementById('knobSupply').style.transform = 'rotate(-45deg)';
+    document.getElementById('ledSupply').className = 'led red';
+    addLog('SỰ CỐ GIẢ LẬP: MẤT ĐIỆN TOÀN NHÀ MÁY (BLACKOUT)! Máy phát Diesel đang khởi động...', 'danger');
+  }
+
+  function resetReactor() {
+    playClickSound();
+    state = {
+      mainPower: false, supplyPower: true, mainPumpMode: 0,
+      auxPumps: [false, false, false], eccsActive: false,
+      steamValve: false, reliefValve: false, rodHeight: 0, rodDir: 0,
+      temp: 50, pressure: 0.1, flow: 0, rpm: 0, xenon: 0, radiation: 0.12, exploded: false
+    };
+    document.body.style.backgroundColor = '#0b0d10';
+    document.getElementById('board').classList.remove('exploded-shake');
+    document.getElementById('knobMain').style.transform = 'rotate(-45deg)';
+    document.getElementById('ledMain').className = 'led';
+    document.getElementById('knobSupply').style.transform = 'rotate(45deg)';
+    document.getElementById('ledSupply').className = 'led green';
+    document.getElementById('knobMainPump').style.transform = 'rotate(-45deg)';
+    document.getElementById('knobPump1').style.transform = 'rotate(-45deg)';
+    document.getElementById('knobPump2').style.transform = 'rotate(-45deg)';
+    document.getElementById('knobPump3').style.transform = 'rotate(-45deg)';
+    document.getElementById('knobSteamValve').style.transform = 'rotate(-45deg)';
+    document.getElementById('ledSteamValve').className = 'led';
+    document.getElementById('btnEccs').innerText = '❄️ BƠM KHẨN CẤP ECCS: TẮT';
+    document.getElementById('btnEccs').classList.remove('active');
+    document.getElementById('btnRelief').innerText = '💨 XẢ ÁP SUẤT: ĐÓNG';
+    document.getElementById('btnRelief').style.background = '#343a40';
+    document.getElementById('logContent').innerHTML = '';
+    addLog('Hệ thống đã được khởi động lại về trạng thái an toàn.', 'ok');
+  }
+
+  function hasPower() { return state.mainPower || state.supplyPower; }
+
+  addLog('Trung tâm điều khiển sẵn sàng. Nguồn tự dùng (Supply Power) đang hoạt động.', 'ok');
+
+  let tickCount = 0;
+  setInterval(() => {
+    if (state.exploded) return;
+    tickCount++;
+    const powerAvailable = hasPower();
+
+    // Di chuyển thanh điều khiển
+    if (state.rodDir !== 0 && powerAvailable) {
+      state.rodHeight = Math.max(0, Math.min(350, state.rodHeight + state.rodDir * 6));
+    }
+
+    // Trạng thái Diesel
+    const dieselLed = document.getElementById('ledDiesel');
+    const dieselText = document.getElementById('dieselText');
+    if (!powerAvailable) {
+      dieselLed.className = 'led red';
+      dieselText.innerText = 'CHẠY DIESEL DỰ PHÒNG';
+    } else {
+      dieselLed.className = 'led yellow';
+      dieselText.innerText = 'CHẾ ĐỘ CHỜ';
+    }
+
+    // Tính lưu lượng nước làm mát
+    let targetFlow = 0;
+    if (powerAvailable) {
+      if (state.mainPumpMode === 2) targetFlow += 50;
+      if (state.mainPumpMode === 1) targetFlow += Math.min(50, (state.temp / 550) * 50);
+      state.auxPumps.forEach(p => { if (p) targetFlow += 14; });
+      if (state.eccsActive) targetFlow += 45;
+    } else {
+      if (state.mainPumpMode > 0) targetFlow += 10;
+      if (state.eccsActive) targetFlow += 25; // ECCS chạy bằng ắc quy/diesel riêng
+    }
+
+    document.getElementById('ledMainPump').className = (powerAvailable && state.mainPumpMode > 0) ? 'led green' : 'led';
+    state.auxPumps.forEach((p, i) => {
+      document.getElementById(`ledPump${i+1}`).className = (powerAvailable && p) ? 'led green' : 'led';
+    });
+
+    state.flow += (targetFlow - state.flow) * 0.18;
+
+    // Tính nhiễm độc Xenon-135 (tích tụ khi chạy công suất thấp sau khi chạy cao, đốt cháy khi nhiệt cao)
+    if (state.temp > 450) {
+      state.xenon = Math.max(0, state.xenon - 0.4);
+    } else if (state.rodHeight > 40 && state.temp < 350) {
+      state.xenon = Math.min(100, state.xenon + 0.35);
+    } else {
+      state.xenon = Math.max(0, state.xenon - 0.1);
+    }
+
+    // Nhiệt độ & Áp suất
+    const xenonDamping = 1 - (state.xenon / 220);
+    const heatGenerated = (state.rodHeight / 350) * 17 * xenonDamping;
+    const coolingEffect = (state.flow / 100) * 14.5 + 0.4;
+    state.temp = Math.max(40, state.temp + (heatGenerated - coolingEffect));
+
+    let targetPressure = Math.max(0.1, (state.temp / 100) * 2.4);
+    if (state.steamValve) targetPressure *= 0.85;
+    if (state.reliefValve) targetPressure *= 0.65;
+    state.pressure += (targetPressure - state.pressure) * 0.25;
+
+    // Tốc độ tuabin (RPM) & Công suất phát điện (MW)
+    let targetRpm = 0;
+    if (state.steamValve && state.temp > 150) {
+      targetRpm = Math.min(3600, ((state.temp - 150) / 400) * 3000);
+    }
+    state.rpm += (targetRpm - state.rpm) * 0.15;
+
+    let powerMW = 0;
+    if (state.mainPower && state.rpm > 1500) {
+      powerMW = Math.min(1000, Math.round((state.rpm / 3000) * 850));
+    }
+
+    // Mức bức xạ
+    let targetRad = 0.12 + (state.temp > 600 ? (state.temp - 600) * 0.05 : 0) + (state.reliefValve ? 2.5 : 0);
+    state.radiation += (targetRad - state.radiation) * 0.2;
+
+    // Cập nhật hiển thị số & kim đồng hồ
+    const tempAngle = -135 + Math.min(270, (state.temp / 1000) * 270);
+    const pressAngle = -135 + Math.min(270, (state.pressure / 24) * 270);
+    const flowAngle = -135 + Math.min(270, (state.flow / 120) * 270);
+    const rpmAngle = -135 + Math.min(270, (state.rpm / 3600) * 270);
+
+    document.getElementById('needleTemp').style.transform = `translateX(-50%) rotate(${tempAngle}deg)`;
+    document.getElementById('needlePress').style.transform = `translateX(-50%) rotate(${pressAngle}deg)`;
+    document.getElementById('needleFlow').style.transform = `translateX(-50%) rotate(${flowAngle}deg)`;
+    document.getElementById('needleRpm').style.transform = `translateX(-50%) rotate(${rpmAngle}deg)`;
+
+    document.getElementById('valTemp').innerText = Math.round(state.temp) + ' °C';
+    document.getElementById('valPress').innerText = state.pressure.toFixed(1) + ' MPa';
+    document.getElementById('valFlow').innerText = Math.round(state.flow) + ' %';
+    document.getElementById('valRpm').innerText = Math.round(state.rpm) + ' RPM';
+    document.getElementById('valPowerMW').innerText = powerMW + ' MW';
+    document.getElementById('valRad').innerText = state.radiation.toFixed(2) + ' µSv/h';
+    document.getElementById('valRad').style.color = state.radiation > 2.0 ? '#e74c3c' : '#2ecc71';
+
+    document.getElementById('valRodHeight').innerText = `${Math.round(state.rodHeight)} / 350 cm`;
+    document.getElementById('barRodHeight').style.width = `${(state.rodHeight / 350) * 100}%`;
+
+    document.getElementById('valXenon').innerText = `${Math.round(state.xenon)} %`;
+    document.getElementById('barXenon').style.width = `${state.xenon}%`;
+
+    // Màu sắc 18 bó nhiên liệu
+    const heatFactors = [
+      0.6, 0.75, 0.85, 0.85, 0.75, 0.6,
+      0.75, 1.0, 1.2, 1.2, 1.0, 0.75,
+      0.6, 0.75, 0.85, 0.85, 0.75, 0.6
+    ];
+    for (let i = 1; i <= 18; i++) {
+      const rodTemp = state.temp * heatFactors[i - 1];
+      const rodEl = document.getElementById('rod-' + i);
+      if (rodTemp < 420) {
+        rodEl.style.background = '#1e8449'; rodEl.style.boxShadow = 'none';
+      } else if (rodTemp < 680) {
+        rodEl.style.background = '#d4ac0d'; rodEl.style.boxShadow = '0 0 6px #d4ac0d';
+      } else {
+        rodEl.style.background = '#c0392b'; rodEl.style.boxShadow = '0 0 10px #e74c3c';
+      }
+    }
+
+    // Kiểm tra cảnh báo & Nổ lò
+    const alarmBox = document.getElementById('alarmBox');
+    if (state.temp >= 1000 || state.pressure >= 22) {
+      state.exploded = true;
+      playExplosionSound();
+      alarmBox.innerText = "THẢM HỌA: LÒ PHẢN ỨNG ĐÃ NỔ!";
+      alarmBox.classList.add('active');
+      document.body.style.backgroundColor = '#4a0000';
+      document.getElementById('board').classList.add('exploded-shake');
+      document.getElementById('valRad').innerText = '999.9 µSv/h';
+      addLog('THẢM HỌA: Áp suất và nhiệt độ vượt giới hạn phá hủy! Nắp lò phản ứng đã bị thổi bay!', 'danger');
+    } else if (state.temp >= 650) {
+      alarmBox.innerText = "NGUY HIỂM: QUÁ NHIỆT LÕI LÒ!";
+      alarmBox.classList.add('active');
+      if (tickCount % 3 === 0) playAlarmBeep();
+    } else if (state.pressure >= 16) {
+      alarmBox.innerText = "NGUY HIỂM: QUÁ ÁP SUẤT HƠI!";
+      alarmBox.classList.add('active');
+      if (tickCount % 3 === 0) playAlarmBeep();
+    } else if (state.flow < 15 && state.rodHeight > 40) {
+      alarmBox.innerText = "CẢNH BÁO: THIẾU NƯỚC LÀM MÁT!";
+      alarmBox.classList.add('active');
+      if (tickCount % 4 === 0) playAlarmBeep();
+    } else {
+      alarmBox.innerText = "TRẠNG THÁI: AN TOÀN";
+      alarmBox.classList.remove('active');
+    }
+  }, 150);
+</script>
+
+</body>
+</html>
