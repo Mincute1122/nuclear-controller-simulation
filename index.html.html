@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚛ RBMK-1500 SCADA v9 — Browser (Núm Vặn)</title>
+<style>
+  :root {
+    --bg: #0a0e14;
+    --panel: #111820;
+    --border: #1e293b;
+    --accent: #38bdf8;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  header {
+    background: linear-gradient(180deg, #0f172a, #0a0e14);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+  .status-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    background: #14532d;
+    color: var(--green);
+  }
+  .status-pill.danger { background: #7f1d1d; color: #fecaca; }
+  .status-pill.warn { background: #78350f; color: #fde68a; }
+  .meta { font-size: 0.8rem; color: var(--muted); }
+  .alarms {
+    background: #450a0a;
+    color: #fecaca;
+    font-size: 0.8rem;
+    padding: 6px 12px;
+    min-height: 28px;
+    border-bottom: 1px solid #7f1d1d;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    gap: 10px;
+    padding: 10px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .panel h2 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  /* ===== GAUGE / DIAL ===== */
+  .gauge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .gauge {
+    position: relative;
+    width: 110px;
+    height: 110px;
+  }
+  .gauge svg { width: 100%; height: 100%; }
+  .gauge .value {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.95rem;
+    pointer-events: none;
+  }
+  .gauge .label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  /* ===== KNOB ===== */
+  .knob-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin: 8px 0;
+  }
+  .knob {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #334155, #0f172a 70%);
+    border: 3px solid #475569;
+    box-shadow: inset 0 0 12px #000, 0 4px 8px rgba(0,0,0,0.5);
+    position: relative;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .knob::after {
+    content: '';
+    position: absolute;
+    width: 4px;
+    height: 28px;
+    background: var(--accent);
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--accent);
+  }
+  .knob-label { font-size: 0.7rem; color: var(--muted); text-align: center; }
+  .knob-val { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+  /* ===== BUTTONS industrial ===== */
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .btn {
+    flex: 1;
+    min-width: 70px;
+    padding: 8px 6px;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #1e293b;
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.on { background: #065f46; border-color: #10b981; color: #ecfdf5; }
+  .btn.warn { background: #78350f; border-color: var(--amber); }
+  .btn.danger { background: #7f1d1d; border-color: var(--red); color: #fecaca; }
+  .btn.danger.on { background: #dc2626; }
+  /* ===== METRICS ===== */
+  .metric {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    padding: 3px 0;
+    border-bottom: 1px dashed #1e293b;
+  }
+  .metric span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+  /* ===== LOG ===== */
+  #log {
+    height: 180px;
+    overflow-y: auto;
+    font-family: ui-monospace, monospace;
+    font-size: 0.7rem;
+    background: #080c12;
+    border-radius: 6px;
+    padding: 8px;
+    color: #86efac;
+  }
+  .scenario-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+    background: #0f172a;
+    border-bottom: 1px solid var(--border);
+  }
+  .scenario-bar button {
+    padding: 5px 10px;
+    font-size: 0.7rem;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .scenario-bar button:hover { border-color: var(--accent); }
+  footer {
+    text-align: center;
+    padding: 12px;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚛ RBMK-1500 SCADA v9 — Browser (Núm Vặn)</h1>
+  <div id="status" class="status-pill">● AN TOÀN</div>
+  <div class="meta" id="meta">Uy tín 1500 | Liability 0 | Liều 0.00 mSv</div>
+</header>
+<div class="alarms" id="alarms">Sẵn sàng vận hành</div>
+<div class="scenario-bar">
+  <button onclick="reset('standard')">Chuẩn 600MW</button>
+  <button onclick="reset('night')">Xe sâu</button>
+  <button onclick="reset('sbo')">SBO</button>
+  <button onclick="reset('chernobyl')">26/04 FULL</button>
+  <button onclick="reset('loca')">LOCA</button>
+  <button onclick="az5()" class="danger" style="background:#7f1d1d;color:#fecaca">☢ AZ-5 SCRAM</button>
+</div>
+
+<div class="grid">
+  <!-- LEFT: Gauges + Core -->
+  <div class="panel">
+    <h2>Vùng hoạt & Gauges</h2>
+    <div class="gauge-row">
+      <div class="gauge" id="g-power"></div>
+      <div class="gauge" id="g-temp"></div>
+      <div class="gauge" id="g-press"></div>
+      <div class="gauge" id="g-xe"></div>
+    </div>
+    <div class="metric"><span>Reactivity</span><span id="m-rho">0 pcm</span></div>
+    <div class="metric"><span>n-density</span><span id="m-n">1e-6</span></div>
+    <div class="metric"><span>Graphite</span><span id="m-graph">50 °C</span></div>
+    <div class="metric"><span>Void TB</span><span id="m-void">0 %</span></div>
+    <div class="metric"><span>Drum A / B</span><span id="m-drum">55 / 55 %</span></div>
+    <div class="metric"><span>H₂</span><span id="m-h2">0.0 %</span></div>
+  </div>
+
+  <!-- CENTER: Knobs + Controls -->
+  <div class="panel">
+    <h2>Điều khiển (Núm vặn + Nút)</h2>
+    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:16px;">
+      <div class="knob-group">
+        <div class="knob" id="knob-rod" data-min="0" data-max="350" data-val="0"></div>
+        <div class="knob-label">Thanh thủ công</div>
+        <div class="knob-val" id="kv-rod">0 cm</div>
+      </div>
+      <div class="knob-group">
+        <div class="knob" id="knob-valve" data-min="0" data-max="100" data-val="0"></div>
+        <div class="knob-label">Van hơi</div>
+        <div class="knob-val" id="kv-valve">0 %</div>
+      </div>
+      <div class="knob-group">
+        <div class="knob" id="knob-boron" data-min="0" data-max="1200" data-val="0"></div>
+        <div class="knob-label">Boron ppm</div>
+        <div class="knob-val" id="kv-boron">0 ppm</div>
+      </div>
+    </div>
+
+    <h2 style="margin-top:14px">Bơm MCP</h2>
+    <div class="btn-row">
+      <button class="btn" id="b-mcp0" onclick="toggleMcp(0)">MCP-1</button>
+      <button class="btn" id="b-mcp1" onclick="toggleMcp(1)">MCP-2</button>
+      <button class="btn" id="b-mcp2" onclick="toggleMcp(2)">MCP-3</button>
+      <button class="btn" id="b-mcp3" onclick="toggleMcp(3)">MCP-4</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="b-cps" onclick="toggle('cps')">CPS</button>
+      <button class="btn" id="b-cwp" onclick="toggle('cwp')">CWP</button>
+      <button class="btn" id="b-tower" onclick="toggle('tower')">Tháp</button>
+      <button class="btn" id="b-mfp" onclick="toggle('mfp')">MFP</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="b-srt" onclick="toggle('srt')">SRT</button>
+      <button class="btn" id="b-uat" onclick="toggle('uat')">UAT</button>
+      <button class="btn" id="b-exc" onclick="toggle('exc')">Kích từ</button>
+      <button class="btn" id="b-main" onclick="toggle('main')">Hòa lưới</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="b-edg0" onclick="toggleEdg(0)">EDG-1</button>
+      <button class="btn" id="b-edg1" onclick="toggleEdg(1)">EDG-2</button>
+      <button class="btn" id="b-eccs" onclick="toggle('eccs')">ECCS</button>
+      <button class="btn danger" id="b-srv" onclick="toggle('srv')">SRV</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: Electrical + Log -->
+  <div class="panel">
+    <h2>Điện & Trạng thái</h2>
+    <div class="metric"><span>Bus 6kV</span><span id="m-bus">ON</span></div>
+    <div class="metric"><span>DC 220V</span><span id="m-dc">220 V</span></div>
+    <div class="metric"><span>Turbine RPM</span><span id="m-rpm">0</span></div>
+    <div class="metric"><span>Grid Out</span><span id="m-grid">0 / 600 MW</span></div>
+    <div class="metric"><span>Flow A/B</span><span id="m-flow">0 / 0</span></div>
+    <div class="metric"><span>LOCA level</span><span id="m-loca">0</span></div>
+    <h2 style="margin-top:12px">Event Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+<footer>RBMK-1500 SCADA v9 Browser • Pure HTML/CSS/JS • Núm vặn kéo chuột hoặc chạm</footer>
+
+<script>
+// ========== STATE ==========
+const S = {
+  ticks: 0, dt: 0.25,
+  reputation: 1500, liability: 0, dose: 0,
+  thermal: 0, coreTemp: 50, graphite: 50, pressure: 0.1,
+  n: 1e-6, c1: 0, c2: 0, rho: 0,
+  xenon: 0, iodine: 0, boron: 0,
+  rod: 0, valve: 0,
+  mcp: [false,false,false,false],
+  cps: false, cwp: false, tower: false, mfp: false,
+  srt: true, uat: false, exc: false, main: false,
+  edg: ['OFF','OFF'], edgT: [0,0],
+  bus6: true, dc: 220,
+  rpm: 0, gridOut: 0, demand: 600,
+  drum: [55,55], flow: [0,0],
+  leak: 0, loca: 0, h2: 0,
+  az5: false, azT: 0, tip: false,
+  meltdown: false, destroyed: false, gfire: false,
+  alarms: []
+};
+
+// ========== GAUGE DRAW ==========
+function makeGauge(id, label, max, color) {
+  const el = document.getElementById(id);
+  el.innerHTML = `
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="42" fill="#0f172a" stroke="#1e293b" stroke-width="6"/>
+      <circle cx="50" cy="50" r="42" fill="none" stroke="${color}" stroke-width="6"
+              stroke-dasharray="0 264" stroke-linecap="round"
+              transform="rotate(-90 50 50)" class="arc"/>
+    </svg>
+    <div class="value"><span class="num">0</span><span class="label">${label}</span></div>`;
+  el._max = max; el._color = color;
+}
+makeGauge('g-power', 'MW', 3200, '#38bdf8');
+makeGauge('g-temp', '°C', 2000, '#f97316');
+makeGauge('g-press', 'MPa', 16, '#a78bfa');
+makeGauge('g-xe', 'Xe', 120, '#fbbf24');
+
+function setGauge(id, val) {
+  const el = document.getElementById(id);
+  const pct = Math.min(1, Math.max(0, val / el._max));
+  const circ = 2 * Math.PI * 42;
+  el.querySelector('.arc').style.strokeDasharray = `${pct * circ} ${circ}`;
+  el.querySelector('.num').textContent = val < 10 ? val.toFixed(1) : Math.round(val);
+}
+
+// ========== KNOB ==========
+function initKnob(id, onChange) {
+  const knob = document.getElementById(id);
+  let dragging = false, startY, startVal;
+  const min = +knob.dataset.min, max = +knob.dataset.max;
+  function setVal(v) {
+    v = Math.max(min, Math.min(max, v));
+    knob.dataset.val = v;
+    const ang = ((v - min) / (max - min)) * 270 - 135;
+    knob.style.transform = `rotate(${ang}deg)`;
+    onChange(v);
+  }
+  setVal(+knob.dataset.val);
+  function start(e) {
+    dragging = true; knob.style.cursor = 'grabbing';
+    startY = (e.touches ? e.touches[0].clientY : e.clientY);
+    startVal = +knob.dataset.val;
+    e.preventDefault();
+  }
+  function move(e) {
+    if (!dragging) return;
+    const y = (e.touches ? e.touches[0].clientY : e.clientY);
+    const delta = (startY - y) * ((max - min) / 120);
+    setVal(startVal + delta);
+  }
+  function end() { dragging = false; knob.style.cursor = 'grab'; }
+  knob.addEventListener('mousedown', start);
+  knob.addEventListener('touchstart', start, {passive:false});
+  window.addEventListener('mousemove', move);
+  window.addEventListener('touchmove', move, {passive:false});
+  window.addEventListener('mouseup', end);
+  window.addEventListener('touchend', end);
+  return setVal;
+}
+const setRod = initKnob('knob-rod', v => { S.rod = v; document.getElementById('kv-rod').textContent = Math.round(v)+' cm'; });
+const setValve = initKnob('knob-valve', v => { S.valve = v; document.getElementById('kv-valve').textContent = Math.round(v)+' %'; });
+const setBoron = initKnob('knob-boron', v => { S.boron = v; document.getElementById('kv-boron').textContent = Math.round(v)+' ppm'; });
+
+// ========== LOG / ALARM ==========
+function log(msg, level='INFO') {
+  const box = document.getElementById('log');
+  const line = document.createElement('div');
+  line.textContent = `[${String(S.ticks).padStart(5,'0')}s] ${msg}`;
+  if (level === 'CRIT') line.style.color = '#fca5a5';
+  else if (level === 'ALARM') line.style.color = '#fde68a';
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+  if (level !== 'INFO') {
+    S.alarms.unshift(`${level}: ${msg}`);
+    if (S.alarms.length > 5) S.alarms.pop();
+    document.getElementById('alarms').textContent = S.alarms.join('  |  ');
+  }
+}
+
+// ========== ACTIONS ==========
+function toggleMcp(i) {
+  S.mcp[i] = !S.mcp[i];
+  document.getElementById('b-mcp'+i).classList.toggle('on', S.mcp[i]);
+  log(`MCP-${i+1} ${S.mcp[i]?'ON':'OFF'}`);
+}
+function toggle(key) {
+  const map = {
+    cps: 'cps', cwp: 'cwp', tower: 'tower', mfp: 'mfp',
+    srt: 'srt', uat: 'uat', exc: 'exc', main: 'main',
+    eccs: 'eccs', srv: 'srv'
+  };
+  if (key === 'eccs') {
+    S.eccs = !S.eccs;
+    document.getElementById('b-eccs').classList.toggle('on', S.eccs);
+    document.getElementById('b-eccs').textContent = S.eccs ? 'ECCS ON' : 'ECCS';
+    log('ECCS ' + (S.eccs?'ON':'STANDBY'));
+    return;
+  }
+  if (key === 'srv') {
+    S.srv = !S.srv;
+    document.getElementById('b-srv').classList.toggle('on', S.srv);
+    log('SRV ' + (S.srv?'OPEN':'CLOSE'));
+    return;
+  }
+  S[key] = !S[key];
+  const btn = document.getElementById('b-'+key);
+  if (btn) btn.classList.toggle('on', S[key]);
+  log(key.toUpperCase() + ' ' + (S[key]?'ON':'OFF'));
+}
+function toggleEdg(i) {
+  if (S.edg[i] === 'OFF') { S.edg[i] = 'STARTING'; S.edgT[i] = 0; log(`EDG-${i+1} starting`); }
+  else if (S.edg[i] === 'READY' || S.edg[i] === 'ONLINE') { S.edg[i] = 'OFF'; log(`EDG-${i+1} OFF`); }
+  updateEdgBtn(i);
+}
+function updateEdgBtn(i) {
+  const b = document.getElementById('b-edg'+i);
+  b.textContent = `EDG-${i+1} ${S.edg[i]}`;
+  b.classList.toggle('on', S.edg[i]==='ONLINE' || S.edg[i]==='READY');
+  b.classList.toggle('warn', S.edg[i]==='STARTING');
+}
+function az5() {
+  if (S.az5) return;
+  S.az5 = true; S.azT = 0; S.tip = true;
+  S.reputation -= 50; S.liability += 10;
+  log('AZ-5 SCRAM — Graphite tip spike!', 'CRIT');
+  document.getElementById('status').textContent = '● AZ-5 SCRAM';
+  document.getElementById('status').className = 'status-pill warn';
+}
+
+// ========== PHYSICS (simplified v9) ==========
+function step() {
+  if (S.destroyed) return;
+  S.ticks++;
+  const dt = S.dt;
+
+  // EDG
+  for (let i=0;i<2;i++) {
+    if (S.edg[i]==='STARTING') {
+      S.edgT[i] += dt;
+      if (S.edgT[i] > 7) { S.edg[i]='READY'; log(`EDG-${i+1} READY`); updateEdgBtn(i); }
+    }
+    if (S.edg[i]==='READY' && !S.bus6) { S.edg[i]='ONLINE'; updateEdgBtn(i); }
+  }
+  const hasSrt = S.srt; // simplified external grid always ok unless SBO scenario
+  const hasUat = S.uat && S.exc && S.rpm > 2600;
+  const hasEdg = S.edg.some(s => s==='ONLINE');
+  S.bus6 = hasSrt || hasUat || hasEdg;
+  if (S.dcCharger !== false && S.bus6) S.dc = Math.min(225, S.dc + 1.2*dt);
+  else S.dc = Math.max(0, S.dc - (S.bus6?0.3:0.9)*dt);
+
+  // Flow
+  let fa=0, fb=0;
+  S.mcp.forEach((on,i) => { if(on){ if(i<2) fa+=28; else fb+=28; }});
+  S.flow = [fa, fb];
+  const totalFlow = fa+fb+0.1;
+
+  // Void & temps
+  const powerFrac = [0.43,0.34,0.23];
+  let avgVoid = 0;
+  for (let z=0;z<3;z++) {
+    const pz = S.thermal * powerFrac[z];
+    const cool = Math.max(5, totalFlow * powerFrac[z]);
+    const voidz = Math.min(0.85, Math.max(0, (pz/cool - 3.5)*0.04));
+    avgVoid += voidz;
+  }
+  avgVoid /= 3;
+
+  // Reactivity
+  let rodReac = (S.rod/350)*(-7800) + (180/350)*(-4000); // auto approx
+  if (S.az5) rodReac -= (S.azT * 38 / 350) * 12000;
+  const voidReac = avgVoid * 100 * 20;
+  const doppler = (S.coreTemp - 280) * (-2.6);
+  const graphReac = (S.graphite - 280) * 1.1 + (S.gfire ? 200 : 0);
+  const xeReac = -S.xenon * 1.2;
+  const bReac = S.boron * (-8);
+  let tip = 0;
+  if (S.tip && S.az5) {
+    tip = 1000 * Math.max(0, 1 - S.azT/1.5);
+    if (S.azT > 1.6) S.tip = false;
+  }
+  S.rho = rodReac + voidReac + doppler + graphReac + xeReac + bReac + tip;
+
+  // Kinetics 2-group simplified
+  const beta = 0.0065, l = 0.001;
+  const rhoAbs = S.rho * 1e-5;
+  if (rhoAbs >= beta * 0.9) {
+    S.n *= Math.exp(Math.min(6, (rhoAbs - beta)/l * dt));
+    if (S.n > 60) { S.destroyed = true; S.meltdown = true; log('PROMPT CRITICAL — CORE DESTROYED', 'CRIT'); }
+  } else {
+    const dn = ((rhoAbs - beta)/l * S.n + 0.08 * S.c1) * dt;
+    const dc = (beta/l * S.n - 0.08 * S.c1) * dt;
+    S.n = Math.max(1e-9, S.n + dn);
+    S.c1 = Math.max(0, S.c1 + dc);
+  }
+  const target = S.n * 3200;
+  S.thermal += (target - S.thermal) * 0.15 * dt;
+  S.thermal = Math.max(0, Math.min(4500, S.thermal));
+
+  // Thermal
+  const cool = Math.max(8, totalFlow);
+  S.coreTemp += (S.thermal * 0.9 / cool - (S.coreTemp - 40)*0.02) * dt;
+  S.coreTemp = Math.max(40, Math.min(2800, S.coreTemp));
+  S.graphite += ((S.coreTemp - S.graphite)*0.008 - (S.graphite-40)*0.001) * dt;
+  if (S.graphite > 700) { S.gfire = true; if (S.ticks % 40 === 0) log('GRAPHITE FIRE', 'CRIT'); }
+
+  const steamGen = S.thermal * 0.42;
+  let steamOut = (S.valve/100) * S.pressure * 50;
+  if (S.srv) steamOut += S.pressure * 15;
+  if (S.loca > 0) { S.leak = [0,15,40,90][S.loca]; steamOut += S.leak*0.4; }
+  S.pressure = Math.max(0.05, Math.min(18, S.pressure + (steamGen - steamOut)*0.0009*dt));
+
+  // Drums
+  const feed = S.mfp ? 50 : 0;
+  for (let i=0;i<2;i++) {
+    S.drum[i] += (feed*0.5 - steamGen*0.5 - S.leak*0.3) * 0.04 * dt;
+    S.drum[i] = Math.max(0, Math.min(100, S.drum[i]));
+  }
+  if (Math.min(...S.drum) < 15 && !S.eccs) { S.eccs = true; log('ECCS AUTO', 'CRIT'); }
+
+  // Turbine
+  if (S.valve > 2 && S.pressure > 1.5) {
+    const tgt = Math.min(3400, (S.valve/100)*S.pressure*380);
+    S.rpm += (tgt - S.rpm) * 0.12 * dt;
+  } else S.rpm *= 0.985;
+  S.rpm = Math.max(0, S.rpm);
+
+  if (S.main && S.exc) S.gridOut += (Math.min(S.thermal*0.33, 1400) - S.gridOut)*0.1*dt;
+  else S.gridOut *= 0.9;
+
+  // Xenon
+  const pf = Math.min(1.5, S.thermal/3200);
+  S.iodine += (pf*2.8 - S.iodine*0.03)*dt;
+  S.xenon += (S.iodine*0.025 + pf*0.4 - pf*0.045*S.xenon - S.xenon*0.008)*dt;
+  S.xenon = Math.max(0, Math.min(150, S.xenon));
+
+  // H2 & dose
+  if (S.coreTemp > 600) S.h2 += (S.coreTemp-600)*0.0007*dt;
+  S.dose += (S.leak > 5 || S.coreTemp > 1200 ? 0.02 : 0.001) * dt / 10;
+
+  if (S.az5) {
+    S.azT += dt;
+    S.rod = Math.max(0, S.rod - 25*dt);
+    setRod(S.rod);
+  }
+
+  if (S.coreTemp > 2200 && !S.meltdown) { S.meltdown = true; log('MELTDOWN', 'CRIT'); }
+  if (S.coreTemp > 2600) { S.destroyed = true; log('CORE DESTROYED', 'CRIT'); }
+
+  // CPS jam
+  if (!S.cps && S.coreTemp > 200) { /* risk */ }
+
+  updateUI();
+}
+
+function updateUI() {
+  setGauge('g-power', S.thermal);
+  setGauge('g-temp', S.coreTemp);
+  setGauge('g-press', S.pressure);
+  setGauge('g-xe', S.xenon);
+
+  document.getElementById('m-rho').textContent = (S.rho>=0?'+':'') + Math.round(S.rho) + ' pcm';
+  document.getElementById('m-n').textContent = S.n.toExponential(2);
+  document.getElementById('m-graph').textContent = Math.round(S.graphite) + ' °C' + (S.gfire?' FIRE':'');
+  document.getElementById('m-void').textContent = (avgVoid*100||0).toFixed(1) + ' %';
+  document.getElementById('m-drum').textContent = Math.round(S.drum[0]) + ' / ' + Math.round(S.drum[1]) + ' %';
+  document.getElementById('m-h2').textContent = S.h2.toFixed(1) + ' %';
+  document.getElementById('m-bus').textContent = S.bus6 ? 'ON' : 'DEAD';
+  document.getElementById('m-bus').style.color = S.bus6 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('m-dc').textContent = S.dc.toFixed(0) + ' V';
+  document.getElementById('m-rpm').textContent = Math.round(S.rpm);
+  document.getElementById('m-grid').textContent = Math.round(S.gridOut) + ' / ' + S.demand + ' MW';
+  document.getElementById('m-flow').textContent = Math.round(S.flow[0]) + ' / ' + Math.round(S.flow[1]);
+  document.getElementById('m-loca').textContent = S.loca;
+
+  document.getElementById('meta').textContent =
+    `Uy tín ${Math.round(S.reputation)} | Liability ${S.liability} | Liều ${S.dose.toFixed(2)} mSv`;
+
+  let st = '● AN TOÀN', cls = 'status-pill';
+  if (S.destroyed) { st = '● CORE DESTROYED'; cls += ' danger'; }
+  else if (S.meltdown) { st = '● MELTDOWN'; cls += ' danger'; }
+  else if (S.gfire) { st = '● GRAPHITE FIRE'; cls += ' warn'; }
+  else if (S.az5) { st = '● AZ-5 SCRAM'; cls += ' warn'; }
+  else if (S.thermal > 50) { st = '● OPERATING'; }
+  document.getElementById('status').textContent = st;
+  document.getElementById('status').className = cls;
+}
+let avgVoid = 0;
+
+// ========== RESET ==========
+function reset(sc) {
+  Object.assign(S, {
+    ticks:0, thermal:0, coreTemp:50, graphite:50, pressure:0.1, n:1e-6, c1:0,
+    xenon:0, iodine:0, boron:0, rod:0, valve:0,
+    mcp:[false,false,false,false], cps:false, cwp:false, tower:false, mfp:false,
+    srt:true, uat:false, exc:false, main:false, edg:['OFF','OFF'], edgT:[0,0],
+    bus6:true, dc:220, rpm:0, gridOut:0, demand:600,
+    drum:[55,55], flow:[0,0], leak:0, loca:0, h2:0,
+    az5:false, azT:0, tip:false, meltdown:false, destroyed:false, gfire:false,
+    reputation:1500, liability:0, dose:0, alarms:[]
+  });
+  document.querySelectorAll('.btn').forEach(b => b.classList.remove('on'));
+  document.getElementById('b-srt').classList.add('on');
+  setRod(0); setValve(0); setBoron(0);
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('alarms').textContent = 'Sẵn sàng';
+
+  if (sc === 'night') {
+    S.demand=200; S.coreTemp=290; S.graphite=450; S.pressure=6.5; S.thermal=200;
+    S.xenon=88; S.iodine=70; S.rod=280; S.n=0.1;
+    S.mcp=[true,true,true,true]; S.cps=true; S.cwp=true; S.tower=true; S.mfp=true;
+    S.valve=15; S.rpm=3000; S.exc=true; S.main=true; S.uat=true; S.srt=false;
+    setRod(280); setValve(15);
+    document.getElementById('b-cps').classList.add('on');
+    [0,1,2,3].forEach(i=>document.getElementById('b-mcp'+i).classList.add('on'));
+    document.getElementById('b-cwp').classList.add('on');
+    document.getElementById('b-tower').classList.add('on');
+    document.getElementById('b-mfp').classList.add('on');
+    document.getElementById('b-exc').classList.add('on');
+    document.getElementById('b-main').classList.add('on');
+    document.getElementById('b-uat').classList.add('on');
+    document.getElementById('b-srt').classList.remove('on');
+    log('Kịch bản Xe sâu 88% — cẩn thận rút thanh!', 'ALARM');
+  } else if (sc === 'sbo') {
+    S.srt=false; S.bus6=false; S.coreTemp=320; S.pressure=7; S.thermal=150; S.rod=30; S.demand=0;
+    document.getElementById('b-srt').classList.remove('on');
+    log('SBO — mất điện lưới! Khởi động EDG ngay', 'CRIT');
+  } else if (sc === 'chernobyl') {
+    S.demand=200; S.coreTemp=300; S.graphite=500; S.pressure=6.8; S.thermal=200;
+    S.xenon=94; S.iodine=78; S.rod=310; S.n=0.07;
+    S.mcp=[true,true,false,false]; S.cps=true; S.valve=10; S.rpm=3000;
+    S.exc=true; S.main=true; S.uat=true;
+    setRod(310); setValve(10);
+    document.getElementById('b-cps').classList.add('on');
+    document.getElementById('b-mcp0').classList.add('on');
+    document.getElementById('b-mcp1').classList.add('on');
+    document.getElementById('b-exc').classList.add('on');
+    document.getElementById('b-main').classList.add('on');
+    document.getElementById('b-uat').classList.add('on');
+    log('26/04 FULL — Test tuabin, 2 MCP, Xenon cực sâu', 'CRIT');
+  } else if (sc === 'loca') {
+    S.coreTemp=310; S.pressure=7; S.thermal=800; S.rod=100; S.loca=2; S.leak=40;
+    S.mcp=[true,true,true,true];
+    [0,1,2,3].forEach(i=>document.getElementById('b-mcp'+i).classList.add('on'));
+    log('LOCA trung bình — mức trống giảm nhanh', 'CRIT');
+  } else {
+    log('Kịch bản chuẩn — mục tiêu 600 MW');
+  }
+}
+
+// Start loop
+reset('standard');
+setInterval(step, 250);
+</script>
+</body>
+</html>
